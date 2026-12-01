@@ -58,6 +58,10 @@ class FaktoryWorker {
      *                           each with its own Faktory connection and worker ID.
      */
     public function run($daemonize = false, $concurrency = 1) {
+        if ($concurrency <= 1 && !$this->statusAddress) {
+            $this->loop($daemonize);
+            return;
+        }
         if (!function_exists('pcntl_fork')) {
             throw new \RuntimeException('Concurrency requires the pcntl extension');
         }
@@ -69,7 +73,6 @@ class FaktoryWorker {
         $pipes = [];
         $counts = [];
         $server = null;
-        $heartbeat = $this->startHeartbeat();
         if ($this->statusAddress) {
             $server = stream_socket_server($this->statusAddress, $errno, $errstr);
             if (!$server) {
@@ -164,7 +167,6 @@ class FaktoryWorker {
         if ($server) {
             fclose($server);
         }
-        $this->stopHeartbeat($heartbeat);
         $this->client->close();
     }
 
@@ -218,10 +220,9 @@ class FaktoryWorker {
                 }
                 if ($state === 'terminate') {
                     $this->logger->info('Faktory requested shutdown', ['wid' => $this->id]);
-                    pcntl_signal(SIGTERM, SIG_DFL);
                     posix_kill($parent, SIGTERM);
                 } elseif ($state === 'quiet') {
-                    posix_kill($parent, SIGINT);
+                    posix_kill($parent, SIGUSR1);
                 }
             } catch (\Throwable $e) {
                 $this->logger->warning('Heartbeat failed: ' . $e->getMessage(), ['wid' => $this->id]);
@@ -239,5 +240,65 @@ class FaktoryWorker {
             posix_kill($pid, SIGTERM);
             pcntl_waitpid($pid, $status);
         }
+    }
+
+    private function loop($daemonize) {
+        $heartbeat = $this->startHeartbeat();
+        if (function_exists('pcntl_signal')) {
+            pcntl_async_signals(true);
+            $onStop = function () {
+                if (!$this->quiet) {
+                    $this->logger->info('Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
+                };
+                $this->quiet = true;
+            };
+            $onTerminate = function () { $this->terminate = true; $this->stop = true; };
+            pcntl_signal(SIGTERM, $onTerminate);
+            pcntl_signal(SIGINT, $onStop);
+        }
+        try {
+            $this->work($daemonize);
+        } finally {
+            $this->stopHeartbeat($heartbeat);
+            $this->client->close();
+        }
+    }
+
+    private function work($daemonize) {
+        do {
+            if ($this->quiet) {
+                sleep(1);
+                continue;
+            }
+            $job = $this->client->fetch($this->queues);
+
+            if ($job !== null) {
+                $context = ['jid' => $job['jid'], 'jobtype' => $job['jobtype'], 'wid' => $this->id];
+
+                if (!isset($this->jobTypes[$job['jobtype']])) {
+                    $this->logger->error('No handler registered for job type', $context);
+                    $this->client->fail($job['jid']);
+                    continue;
+                }
+                $callable = $this->jobTypes[$job['jobtype']];
+
+                try {
+                    $this->logger->info('Processing job', $context);
+                    $this->reportBusy(true);
+                    try {
+                        call_user_func($callable, $job);
+                    } finally {
+                        $this->reportBusy(false);
+                    }
+                    $this->client->ack($job['jid']);
+                    $this->logger->info('Job completed', $context);
+                } catch (\Exception $e) {
+                    $this->logger->error('Job failed: ' . $e->getMessage(), $context + ['exception' => $e]);
+                    $this->client->fail($job['jid']);
+                }
+            }
+
+            usleep(100);
+        } while ($daemonize && !$this->stop);
     }
 }
