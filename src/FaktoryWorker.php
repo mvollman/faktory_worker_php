@@ -16,7 +16,7 @@ class FaktoryWorker {
     private $statusPipe = null;
     private $id = null;
     private LoggerInterface $logger;
-    
+
     public function __construct($client, $processId = null, ?LoggerInterface $logger = null, $queues = array('default'), $statusAddress = "tcp://127.0.0.1:7420") {
         $this->logger = $logger ?? new NullLogger();
         $this->client = $client;
@@ -84,14 +84,15 @@ class FaktoryWorker {
         $stopping = false;
 
         pcntl_async_signals(true);
-        $handler = function ($signo) use (&$children, &$stopping) {
-            $stopping = true;
-            foreach (array_keys($children) as $pid) {
-                posix_kill($pid, $signo);
-            }
+        $onStop = function () {
+            if (!$this->quiet) {
+                $this->logger->info('Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
+            };
+            $this->quiet = true;
         };
-        pcntl_signal(SIGTERM, $handler);
-        pcntl_signal(SIGINT, $handler);
+        $onTerminate = function () { $this->terminate = true; $this->stop = true; };
+        pcntl_signal(SIGTERM, $onTerminate);
+        pcntl_signal(SIGINT, $onStop);
 
         $spawn = function ($slot) use (&$children, &$pipes, &$counts, $server, $baseId, $daemonize) {
             $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
@@ -108,8 +109,6 @@ class FaktoryWorker {
                 }
                 fclose($pair[0]);
                 $this->statusPipe = $pair[1];
-                pcntl_signal(SIGTERM, function () { $this->terminate = true; $this->stop = true; });
-                pcntl_signal(SIGINT, function () { $this->stop = true; });
                 $this->client->forgetConnection();
                 try {
                     $this->loop($daemonize);
@@ -207,12 +206,9 @@ class FaktoryWorker {
             return $pid;
         }
 
-        pcntl_signal(SIGTERM, SIG_DFL);
-        pcntl_signal(SIGINT, SIG_DFL);
-        pcntl_signal(SIGUSR1, SIG_DFL);
         $this->client->forgetConnection();
         while (posix_getppid() === $parent) {
-      try {
+            try {
                 if ($this->terminate) {
                     $state = $this->client->beat($this->id, 'terminate');
                 } elseif ($this->quiet) {
@@ -248,19 +244,15 @@ class FaktoryWorker {
         $heartbeat = $this->startHeartbeat();
         if (function_exists('pcntl_signal')) {
             pcntl_async_signals(true);
-            $onStop = function () { $this->stop = true; };
+            $onStop = function () {
+                if (!$this->quiet) {
+                    $this->logger->info('Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
+                };
+                $this->quiet = true;
+            };
             $onTerminate = function () { $this->terminate = true; $this->stop = true; };
             pcntl_signal(SIGTERM, $onTerminate);
             pcntl_signal(SIGINT, $onStop);
-        }
-        if ($heartbeat) {
-            // Quiet: stop fetching new jobs; the job in progress finishes normally
-            pcntl_signal(SIGUSR1, function () {
-                if (!$this->quiet) {
-                    $this->logger->info('Faktory requested quiet; no new jobs will be fetched', ['wid' => $this->id]);
-                }
-                $this->quiet = true;
-            });
         }
         try {
             $this->work($daemonize);
