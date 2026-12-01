@@ -179,6 +179,8 @@ class FaktoryWorker {
         }
         while ($conn = @stream_socket_accept($server, 0)) {
             fwrite($conn, array_sum($counts) . "\n");
+            stream_socket_shutdown($conn, STREAM_SHUT_WR);
+            fread($pipe, 1024);
             fclose($conn);
         }
     }
