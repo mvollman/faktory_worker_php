@@ -220,9 +220,10 @@ class FaktoryWorker {
                 }
                 if ($state === 'terminate') {
                     $this->logger->info('Faktory requested shutdown', ['wid' => $this->id]);
+                    pcntl_signal(SIGTERM, SIG_DFL);
                     posix_kill($parent, SIGTERM);
                 } elseif ($state === 'quiet') {
-                    posix_kill($parent, SIGUSR1);
+                    posix_kill($parent, SIGINT);
                 }
             } catch (\Throwable $e) {
                 $this->logger->warning('Heartbeat failed: ' . $e->getMessage(), ['wid' => $this->id]);
