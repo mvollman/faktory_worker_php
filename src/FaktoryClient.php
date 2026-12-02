@@ -65,10 +65,10 @@ class FaktoryClient {
      */
     public function beat($workerId, $state = null) {
         if ($state === null) {
-            $this->logger->debug('Sending heartbeat', ['wid' => $this->id]);
+            $this->logger->debug('Sending heartbeat', ['wid' => $workerId]);
             $response = $this->command('BEAT', json_encode(['wid' => $workerId]));
         } else {
-            $this->logger->debug('Sending heartbeat', ['wid' => $this->id, 'current_state' => $state]);
+            $this->logger->debug('Sending heartbeat', ['wid' => $workerId, 'current_state' => $state]);
             $response = $this->command('BEAT', json_encode(['wid' => $workerId, 'current_state' => $state]));
         }
         if ($response[0] === '$') {
