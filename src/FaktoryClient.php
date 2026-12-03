@@ -64,6 +64,7 @@ class FaktoryClient {
      * state ("quiet" or "terminate") or null if everything is normal.
      */
     public function beat($workerId, $state = null) {
+        $this->logger->debug('Beat Recieved', ['state' => $state]);
         if ($state === null) {
             $this->logger->debug('Sending heartbeat', ['wid' => $workerId]);
             $response = $this->command('BEAT', json_encode(['wid' => $workerId]));
