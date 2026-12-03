@@ -122,7 +122,7 @@ class FaktoryWorker {
                 $this->statusPipe = $pair[1];
                 $this->client->forgetConnection();
                 try {
-                    $this->loop($daemonize);
+                    $this->work($daemonize);
                 } catch (\Throwable $e) {
                     $this->logger->error('Worker process crashed: ' . $e->getMessage(), ['exception' => $e]);
                     exit(1);
