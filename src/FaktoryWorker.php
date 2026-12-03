@@ -256,6 +256,7 @@ class FaktoryWorker {
 
     private function work($daemonize) {
         do {
+            $this->logger->debug('Quiet status: ', $this->quiet);
             if ($this->quiet) {
                 sleep(1);
                 continue;
