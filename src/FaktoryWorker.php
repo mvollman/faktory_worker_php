@@ -62,7 +62,7 @@ class FaktoryWorker {
         pcntl_async_signals(true);
         $onStop = function () {
             if (!$this->quiet) {
-                $this->logger->info('Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
+                $this->logger->info('[parent]: Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
             };
             $this->quiet = true;
         };
@@ -222,7 +222,7 @@ class FaktoryWorker {
         pcntl_async_signals(true);
         $onStop = function () {
             if (!$this->quiet) {
-                $this->logger->info('Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
+                $this->logger->info('[heart]: Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
             };
             $this->quiet = true;
         };
@@ -230,6 +230,7 @@ class FaktoryWorker {
         pcntl_signal(SIGTERM, $onTerminate);
         pcntl_signal(SIGINT, $onStop);
         $this->client->forgetConnection();
+        $this->logger->debug('[heart]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]);
         while (posix_getppid() === $parent) {
             try {
                 if ($this->terminate) {
@@ -240,10 +241,11 @@ class FaktoryWorker {
                     $state = $this->client->beat($this->id);
                 }
                 if ($state === 'terminate') {
-                    $this->logger->info('Faktory requested shutdown', ['wid' => $this->id]);
+                    $this->logger->info('[heart]: Faktory requested shutdown', ['wid' => $this->id]);
                     pcntl_signal(SIGTERM, SIG_DFL);
                     posix_kill($parent, SIGTERM);
                 } elseif ($state === 'quiet') {
+                    $this->logger->info('[heart]: Faktory requested quiet', ['wid' => $this->id]);
                     posix_kill($parent, SIGINT);
                 }
             } catch (\Throwable $e) {
@@ -268,7 +270,7 @@ class FaktoryWorker {
         pcntl_async_signals(true);
         $onStop = function () {
             if (!$this->quiet) {
-                $this->logger->info('Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
+                $this->logger->info('[work]: Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
             };
             $this->quiet = true;
         };
@@ -276,7 +278,7 @@ class FaktoryWorker {
         pcntl_signal(SIGTERM, $onTerminate);
         pcntl_signal(SIGINT, $onStop);
         do {
-            $this->logger->debug('Quiet status: ', ['quiet' => $this->quiet]);
+            $this->logger->debug('[work]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]);
             if ($this->quiet) {
                 sleep(1);
                 continue;
