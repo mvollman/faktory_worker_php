@@ -219,6 +219,16 @@ class FaktoryWorker {
             return $pid;
         }
 
+        pcntl_async_signals(true);
+        $onStop = function () {
+            if (!$this->quiet) {
+                $this->logger->info('Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
+            };
+            $this->quiet = true;
+        };
+        $onTerminate = function () { $this->terminate = true; $this->stop = true; };
+        pcntl_signal(SIGTERM, $onTerminate);
+        pcntl_signal(SIGINT, $onStop);
         $this->client->forgetConnection();
         while (posix_getppid() === $parent) {
             try {
@@ -255,6 +265,16 @@ class FaktoryWorker {
     }
 
     private function work($daemonize) {
+        pcntl_async_signals(true);
+        $onStop = function () {
+            if (!$this->quiet) {
+                $this->logger->info('Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
+            };
+            $this->quiet = true;
+        };
+        $onTerminate = function () { $this->terminate = true; $this->stop = true; };
+        pcntl_signal(SIGTERM, $onTerminate);
+        pcntl_signal(SIGINT, $onStop);
         do {
             $this->logger->debug('Quiet status: ', ['quiet' => $this->quiet]);
             if ($this->quiet) {
