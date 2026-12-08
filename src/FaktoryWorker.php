@@ -168,6 +168,11 @@ class FaktoryWorker {
             }
             $pid = pcntl_wait($status, WNOHANG);
             if ($pid === 0) {
+                if ($this->terminate) {
+                    foreach ($this->childPids as $childPid) {
+                        posix_kill($childPid, SIGTERM);
+                    }
+                }
                 usleep(200000);
                 continue;
             }
@@ -179,6 +184,7 @@ class FaktoryWorker {
             }
             $slot = $children[$pid] ?? null;
             unset($children[$pid]);
+            $this->childPids = array_values(array_diff($this->childPids, [$pid]));
             if ($slot !== null) {
                 fclose($pipes[$slot]);
                 unset($pipes[$slot]);
@@ -293,8 +299,8 @@ class FaktoryWorker {
             };
             $this->quiet = true;
         };
-        /* $onTerminate = function () { $this->terminate = true; $this->stop = true; }; */
-        /* pcntl_signal(SIGTERM, $onTerminate); */
+        $onTerminate = function () { $this->terminate = true; $this->stop = true; };
+        pcntl_signal(SIGTERM, $onTerminate);
         pcntl_signal(SIGINT, $onStop);
         do {
             /* $this->logger->debug('[work]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]); */
