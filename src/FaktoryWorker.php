@@ -68,14 +68,14 @@ class FaktoryWorker {
             $this->quiet = true;
             posix_kill($heartbeat, SIGINT);
             foreach ($this->childPids as $childPid) {
-                posix_kill($childPid, SIGINT)
+                posix_kill($childPid, SIGINT);
             };
         };
         $onTerminate = function () {
             $this->terminate = true;
             $this->stop = true;
             foreach ($this->childPids as $childPid) {
-                posix_kill($childPid, SIGTERM)
+                posix_kill($childPid, SIGTERM);
             };
         };
         pcntl_signal(SIGTERM, $onTerminate);
