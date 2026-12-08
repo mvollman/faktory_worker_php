@@ -168,7 +168,9 @@ class FaktoryWorker {
             }
             $pid = pcntl_wait($status, WNOHANG);
             if ($pid === 0) {
+                $this->logger->debug('Checking should terminate');
                 if ($this->terminate) {
+                    $this->logger->debug('Terminating child processes');
                     foreach ($this->childPids as $childPid) {
                         posix_kill($childPid, SIGTERM);
                     }
@@ -299,11 +301,15 @@ class FaktoryWorker {
             };
             $this->quiet = true;
         };
-        $onTerminate = function () { $this->terminate = true; $this->stop = true; };
+        $onTerminate = function () {
+            $this->logger->info('[work]: Recieved SIGTERM requeste to stop worker; ['wid' => $this->id]);
+            $this->terminate = true; 
+            $this->stop = true;
+        };
         pcntl_signal(SIGTERM, $onTerminate);
         pcntl_signal(SIGINT, $onStop);
         do {
-            /* $this->logger->debug('[work]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]); */
+            $this->logger->debug('[work]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]);
             if ($this->quiet) {
                 sleep(1);
                 continue;
