@@ -302,7 +302,7 @@ class FaktoryWorker {
             $this->quiet = true;
         };
         $onTerminate = function () {
-            $this->logger->info('[work]: Recieved SIGTERM requeste to stop worker; ['wid' => $this->id]);
+            $this->logger->info('[work]: Recieved SIGTERM requeste to stop worker;', ['wid' => $this->id]);
             $this->terminate = true; 
             $this->stop = true;
         };
