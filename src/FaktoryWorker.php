@@ -258,11 +258,9 @@ class FaktoryWorker {
         pcntl_signal(SIGINT, $onStop);
         $this->client->forgetConnection();
         /* $this->logger->debug('[heart]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]); */
-        while (posix_getppid() === $parent) {
+        while (posix_getppid() === $parent && !$this->terminate) {
             try {
-                if ($this->terminate) {
-                    $state = $this->client->beat($this->id, 'terminate');
-                } elseif ($this->quiet) {
+                if ($this->quiet) {
                     $state = $this->client->beat($this->id, 'quiet');
                 } else {
                     $state = $this->client->beat($this->id);
@@ -279,8 +277,14 @@ class FaktoryWorker {
                 $this->logger->warning('Heartbeat failed: ' . $e->getMessage(), ['wid' => $this->id]);
                 $this->client->forgetConnection();
             }
-            for ($i = 0; $i < 15 && posix_getppid() === $parent; $i++) {
+            for ($i = 0; $i < 15 && posix_getppid() === $parent && !$this->terminate; $i++) {
                 sleep(1);
+            }
+        }
+        if ($this->terminate) {
+            try {
+                $this->client->beat($this->id, 'terminate');
+            } catch (\Throwable $e) {
             }
         }
         exit(0);
