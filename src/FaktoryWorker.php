@@ -16,6 +16,7 @@ class FaktoryWorker {
     private $statusPipe = null;
     private $id = null;
     private LoggerInterface $logger;
+    private $childPids = [];
 
     public function __construct($client, $processId = null, ?LoggerInterface $logger = null, $queues = array('default'), $statusAddress = "tcp://127.0.0.1:7420") {
         $this->logger = $logger ?? new NullLogger();
@@ -65,8 +66,18 @@ class FaktoryWorker {
                 $this->logger->info('[parent]: Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
             };
             $this->quiet = true;
+            posix_kill($heartbeat, SIGINT);
+            foreach ($this->childPids as $childPid) {
+                posix_kill($childPid, SIGINT)
+            };
         };
-        $onTerminate = function () { $this->terminate = true; $this->stop = true; };
+        $onTerminate = function () {
+            $this->terminate = true;
+            $this->stop = true;
+            foreach ($this->childPids as $childPid) {
+                posix_kill($childPid, SIGTERM)
+            };
+        };
         pcntl_signal(SIGTERM, $onTerminate);
         pcntl_signal(SIGINT, $onStop);
 
@@ -134,6 +145,7 @@ class FaktoryWorker {
             $children[$pid] = $slot;
             $pipes[$slot] = $pair[0];
             $counts[$slot] = 0;
+            $this->childPids[] = $pid;
         };
 
         // The parent must not keep a connection that children would share.
@@ -230,7 +242,7 @@ class FaktoryWorker {
         pcntl_signal(SIGTERM, $onTerminate);
         pcntl_signal(SIGINT, $onStop);
         $this->client->forgetConnection();
-        $this->logger->debug('[heart]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]);
+        /* $this->logger->debug('[heart]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]); */
         while (posix_getppid() === $parent) {
             try {
                 if ($this->terminate) {
@@ -274,11 +286,11 @@ class FaktoryWorker {
             };
             $this->quiet = true;
         };
-        $onTerminate = function () { $this->terminate = true; $this->stop = true; };
-        pcntl_signal(SIGTERM, $onTerminate);
+        /* $onTerminate = function () { $this->terminate = true; $this->stop = true; }; */
+        /* pcntl_signal(SIGTERM, $onTerminate); */
         pcntl_signal(SIGINT, $onStop);
         do {
-            $this->logger->debug('[work]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]);
+            /* $this->logger->debug('[work]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]); */
             if ($this->quiet) {
                 sleep(1);
                 continue;
