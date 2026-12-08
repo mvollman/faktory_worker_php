@@ -61,7 +61,7 @@ class FaktoryWorker {
     public function run($daemonize = false, $concurrency = 1) {
         $heartbeat = $this->startHeartbeat();
         pcntl_async_signals(true);
-        $onStop = function () {
+        $onStop = function () use ($heartbeat) {
             if (!$this->quiet) {
                 $this->logger->info('[parent]: Recieved SIGINT requeste to quiet worker; no new jobs will be fetched', ['wid' => $this->id]);
             };
@@ -73,9 +73,12 @@ class FaktoryWorker {
                 posix_kill($childPid, SIGINT);
             };
         };
-        $onTerminate = function () {
+        $onTerminate = function () use ($heartbeat) {
             $this->terminate = true;
             $this->stop = true;
+            if ($heartbeat) {
+                posix_kill($heartbeat, SIGTERM);
+            }
             foreach ($this->childPids as $childPid) {
                 posix_kill($childPid, SIGTERM);
             };
@@ -133,6 +136,7 @@ class FaktoryWorker {
                 }
                 fclose($pair[0]);
                 $this->statusPipe = $pair[1];
+                $this->childPids = [];
                 $this->client->forgetConnection();
                 try {
                     $this->work($daemonize);
@@ -159,6 +163,7 @@ class FaktoryWorker {
         while ($children) {
             // Poll instead of blocking so signal handlers run promptly
             if ($server) {
+                $this->logger->debug('Serving status');
                 $this->serveStatus($server, $pipes, $counts);
             }
             $pid = pcntl_wait($status, WNOHANG);
@@ -181,10 +186,10 @@ class FaktoryWorker {
             }
             // A clean exit means the worker was told to stop, so only crashes are respawned
             $cleanExit = pcntl_wifexited($status) && pcntl_wexitstatus($status) === 0;
-            if ($daemonize && !$stopping && !$cleanExit && $slot !== null) {
+            if ($daemonize && !$this->terminate && !$cleanExit && $slot !== null) {
                 $this->logger->warning('Worker process crashed, restarting', ['pid' => $pid, 'slot' => $slot]);
                 sleep(1);
-                if (!$stopping) {
+                if (!$this->terminate) {
                     $spawn($slot);
                 }
             }
