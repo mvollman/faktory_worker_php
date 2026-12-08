@@ -67,7 +67,9 @@ class FaktoryWorker {
             };
             $this->quiet = true;
             posix_kill($heartbeat, SIGINT);
+            $this->logger->debug('[parent]: Child PIDs to interrupt', ['wid' => $this->id, 'childPids' => $this->childPids]);
             foreach ($this->childPids as $childPid) {
+                $this->logger->debug('[parent]: Sending interrupt', ['wid' => $this->id, 'childPid' => $childPid]);
                 posix_kill($childPid, SIGINT);
             };
         };
