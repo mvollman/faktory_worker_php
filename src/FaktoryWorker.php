@@ -18,7 +18,7 @@ class FaktoryWorker {
     private LoggerInterface $logger;
     private $childPids = [];
 
-    public function __construct($client, $processId = null, ?LoggerInterface $logger = null, $queues = array('default'), $statusAddress = "tcp://127.0.0.1:7420") {
+    public function __construct($client, $processId = null, ?LoggerInterface $logger = null, $queues = array('default'), $statusAddress = "tcp://127.0.0.1:7421") {
         $this->logger = $logger ?? new NullLogger();
         $this->client = $client;
         $this->queues = $queues;
@@ -40,7 +40,7 @@ class FaktoryWorker {
     }
 
     /**
-     * Listen on a socket (e.g. "unix:///tmp/faktory-worker.sock" or "tcp://127.0.0.1:7420")
+     * Listen on a socket (e.g. "unix:///tmp/faktory-worker.sock" or "tcp://127.0.0.1:7421")
      * that replies with the number of in-progress jobs, then closes, on each connection.
      * Requires ext-pcntl; run() forks workers even when concurrency is 1.
      */
