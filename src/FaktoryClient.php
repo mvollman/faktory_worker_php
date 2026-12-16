@@ -32,7 +32,7 @@ class FaktoryClient {
     }
 
     public function push($job) {
-        $this->logger->debug('Pushing job', ['job' => $job]);
+        /* $this->logger->debug('Pushing job', ['job' => $job]); */
         $this->command('PUSH', json_encode($job));
     }
 
@@ -64,12 +64,12 @@ class FaktoryClient {
      * state ("quiet" or "terminate") or null if everything is normal.
      */
     public function beat($workerId, $state = null) {
-        $this->logger->debug('Beat Recieved', ['state' => $state]);
+        /* $this->logger->debug('Beat Recieved', ['state' => $state]); */
         if ($state === null) {
-            $this->logger->debug('Sending heartbeat', ['wid' => $workerId]);
+            /* $this->logger->debug('Sending heartbeat', ['wid' => $workerId]); */
             $response = $this->command('BEAT', json_encode(['wid' => $workerId]));
         } else {
-            $this->logger->debug('Sending heartbeat', ['wid' => $workerId, 'current_state' => $state]);
+            /* $this->logger->debug('Sending heartbeat', ['wid' => $workerId, 'current_state' => $state]); */
             $response = $this->command('BEAT', json_encode(['wid' => $workerId, 'current_state' => $state]));
         }
         if ($response[0] === '$') {
