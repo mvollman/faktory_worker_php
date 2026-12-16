@@ -67,9 +67,9 @@ class FaktoryWorker {
             };
             $this->quiet = true;
             posix_kill($heartbeat, SIGINT);
-            $this->logger->debug('[parent]: Child PIDs to interrupt', ['wid' => $this->id, 'childPids' => $this->childPids]);
+            /* $this->logger->debug('[parent]: Child PIDs to interrupt', ['wid' => $this->id, 'childPids' => $this->childPids]); */
             foreach ($this->childPids as $childPid) {
-                $this->logger->debug('[parent]: Sending interrupt', ['wid' => $this->id, 'childPid' => $childPid]);
+                /* $this->logger->debug('[parent]: Sending interrupt', ['wid' => $this->id, 'childPid' => $childPid]); */
                 posix_kill($childPid, SIGINT);
             };
         };
@@ -163,14 +163,14 @@ class FaktoryWorker {
         while ($children) {
             // Poll instead of blocking so signal handlers run promptly
             if ($server) {
-                $this->logger->debug('Serving status');
+                /* $this->logger->debug('Serving status'); */
                 $this->serveStatus($server, $pipes, $counts);
             }
             $pid = pcntl_wait($status, WNOHANG);
             if ($pid === 0) {
-                $this->logger->debug('Checking should terminate');
+                /* $this->logger->debug('Checking should terminate'); */
                 if ($this->terminate) {
-                    $this->logger->debug('Terminating child processes');
+                    /* $this->logger->debug('Terminating child processes'); */
                     foreach ($this->childPids as $childPid) {
                         posix_kill($childPid, SIGTERM);
                     }
