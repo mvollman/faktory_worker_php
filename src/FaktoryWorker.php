@@ -313,7 +313,7 @@ class FaktoryWorker {
         pcntl_signal(SIGTERM, $onTerminate);
         pcntl_signal(SIGINT, $onStop);
         do {
-            $this->logger->debug('[work]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]);
+            /* $this->logger->debug('[work]: Quiet status: ', ['wid' => $this->id, 'quiet' => $this->quiet]); */
             if ($this->quiet) {
                 sleep(1);
                 continue;
