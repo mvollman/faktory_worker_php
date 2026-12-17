@@ -54,9 +54,14 @@ class FaktoryClient {
         $this->command('ACK', json_encode(['jid' => $jobId]));
     }
 
-    public function fail($jobId) {
-        $this->logger->warning('Failing job', ['jid' => $jobId]);
-        $this->command('FAIL', json_encode(['jid' => $jobId]));
+    public function fail($jobId, \Throwable $e) {
+        $response = [
+            'jib' => $jobId,
+            'message' => $e->getMessage(),
+            'errtype' => get_class($e),
+        ];
+        $this->logger->warning('Failing job', $response);
+        $this->command('FAIL', json_encode($response));
     }
 
     /**
