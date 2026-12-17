@@ -61,7 +61,8 @@ class FaktoryClient {
             'errtype' => get_class($e),
         ];
         $this->logger->warning('Failing job', $response);
-        $this->command('FAIL', json_encode($response));
+        $fail_response = $this->command('FAIL', json_encode($response));
+        $this->logger->warning('Failing job response', $fail_response);
     }
 
     /**
