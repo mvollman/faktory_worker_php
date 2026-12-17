@@ -56,7 +56,7 @@ class FaktoryClient {
 
     public function fail($jobId, \Throwable $e) {
         $response = [
-            'jib' => $jobId,
+            'jid' => $jobId,
             'message' => $e->getMessage(),
             'errtype' => get_class($e),
         ];
