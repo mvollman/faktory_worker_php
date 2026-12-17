@@ -340,7 +340,7 @@ class FaktoryWorker {
                     }
                     $this->client->ack($job['jid']);
                     $this->logger->info('Job completed', $context);
-                } catch (\Throwable $e) {
+                } catch (\Exception $e) {
                     $this->logger->error('Job failed: ' . $e->getMessage(), $context + ['exception' => $e]);
                     $this->client->fail($job['jid'], $e);
                 }
